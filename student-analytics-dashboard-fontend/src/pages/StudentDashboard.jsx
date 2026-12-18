@@ -1,0 +1,337 @@
+import { useState } from 'react';
+import { useApp } from '../context/AppContext';
+import {
+  Home,
+  Calendar,
+  FileText,
+  KeyRound,
+  LogOut,
+  BookOpen,
+  Cpu,
+  Database,
+  Shield,
+  Sigma,
+  GraduationCap,
+} from 'lucide-react';
+
+function CircularProgress({ percentage, color = '#FF4D7D' }) {
+  const radius = 36;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+
+  return (
+    <div className="relative w-24 h-24 mx-auto my-3 transition-transform duration-300 group-hover:scale-105">
+      <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r={radius} fill="transparent" stroke="#2B2B54" strokeWidth="8" />
+        <circle
+          cx="50"
+          cy="50"
+          r={radius}
+          fill="transparent"
+          stroke={color}
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          className="transition-all duration-700"
+        />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="text-sm font-bold text-white">{percentage}%</span>
+      </div>
+    </div>
+  );
+}
+
+export default function StudentDashboard() {
+  const { currentUser, students, setCurrentUser } = useApp();
+  const [activeTab, setActiveTab] = useState('home');
+
+  const student = students.find((s) => s.id === currentUser.data.id) || currentUser.data;
+
+  const handleLogout = () => {
+    localStorage.removeItem('eduTrackUser');
+    setCurrentUser(null);
+  };
+
+  const attendanceCards = [
+    { name: 'Engineering Graphics', ratio: '12/14', percent: student.attendancePercentage || 86, icon: BookOpen, color: 'bg-[#00D4FF]', ring: '#00D4FF' },
+    { name: 'Mathematical Engineering', ratio: '27/29', percent: Math.min(100, (student.attendancePercentage || 86) + 5), icon: Sigma, color: 'bg-[#FF4D7D]', ring: '#FF4D7D' },
+    { name: 'Computer Architecture', ratio: '27/30', percent: Math.max(50, (student.attendancePercentage || 86) - 5), icon: Cpu, color: 'bg-[#00E676]', ring: '#00E676' },
+    { name: 'Database Management', ratio: '24/25', percent: Math.min(100, (student.attendancePercentage || 86) + 8), icon: Database, color: 'bg-[#FFB300]', ring: '#FFB300' },
+    { name: 'Network Security', ratio: '25/27', percent: Math.min(100, (student.attendancePercentage || 86) + 4), icon: Shield, color: 'bg-[#7B61FF]', ring: '#7B61FF' },
+  ];
+
+  const timetable = [
+    { time: '10–11 AM', room: '33-309', subject: 'DBMS130', type: 'Lecture' },
+    { time: '11–12 AM', room: '38-719', subject: 'CS200', type: 'Lecture' },
+    { time: '01–02 PM', room: '33-309', subject: 'MTH166', type: 'Lecture' },
+  ];
+
+  const announcements = [
+    { title: 'Academic', text: 'Summer training internship with Live Projects.', time: '2 Minutes Ago' },
+    { title: 'Co-curricular', text: 'Global internship opportunity by Student organization.', time: '10 Minutes Ago' },
+    { title: 'Examination', text: 'Instructions for Mid Term Examination.', time: 'Yesterday' },
+  ];
+
+  const teachersOnLeave = [
+    { name: 'The Professor', status: 'Full Day' },
+    { name: 'Lisa Manobal', status: 'Half Day' },
+    { name: 'Himanshu Jindal', status: 'Full Day' },
+  ];
+
+  const cardClass =
+    'bg-[#15152C] border border-[#2B2B54] rounded-2xl shadow-lg transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_0_20px_rgba(123,97,255,0.2)] hover:border-[#7B61FF] cursor-pointer';
+
+  return (
+    <div className="min-h-screen bg-[#0B0B1A] text-white">
+      {/* Top Navbar */}
+      <header className="bg-[#111126] border-b border-[#2B2B54] px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2 font-bold text-xl">
+          <GraduationCap className="w-7 h-7 text-[#FF4D7D]" />
+          <span>UMS</span>
+        </div>
+
+        <nav className="flex items-center gap-2 md:gap-6 text-sm font-medium">
+          <button
+            onClick={() => setActiveTab('home')}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-all duration-200 hover:-translate-y-0.5 ${
+              activeTab === 'home' ? 'bg-[#7B61FF]/20 text-[#00D4FF]' : 'text-[#8E8EAC] hover:text-white'
+            }`}
+          >
+            <Home className="w-4 h-4" /> Home
+          </button>
+          <button
+            onClick={() => setActiveTab('timetable')}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-all duration-200 hover:-translate-y-0.5 ${
+              activeTab === 'timetable' ? 'bg-[#7B61FF]/20 text-[#00D4FF]' : 'text-[#8E8EAC] hover:text-white'
+            }`}
+          >
+            <Calendar className="w-4 h-4" /> Time Table
+          </button>
+          <button
+            onClick={() => setActiveTab('examination')}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg transition-all duration-200 hover:-translate-y-0.5 ${
+              activeTab === 'examination' ? 'bg-[#7B61FF]/20 text-[#00D4FF]' : 'text-[#8E8EAC] hover:text-white'
+            }`}
+          >
+            <FileText className="w-4 h-4" /> Examination
+          </button>
+          <button
+            onClick={() => alert('Password change feature coming soon!')}
+            className="hidden md:flex items-center gap-1.5 px-3 py-2 text-[#8E8EAC] hover:text-white transition-all duration-200 hover:-translate-y-0.5"
+          >
+            <KeyRound className="w-4 h-4" /> Change Password
+          </button>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-1.5 px-3 py-2 text-[#FF4D7D] hover:bg-[#FF4D7D]/10 rounded-lg transition-all duration-200 hover:-translate-y-0.5"
+          >
+            <LogOut className="w-4 h-4" /> Logout
+          </button>
+        </nav>
+      </header>
+
+      {/* Main 3-Column Grid */}
+      <div className="max-w-[1400px] mx-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* LEFT SIDEBAR: Profile */}
+        <aside className={`lg:col-span-2 p-5 space-y-5 ${cardClass}`}>
+          <div className="flex flex-col items-center text-center">
+            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-[#FF4D7D] to-[#7B61FF] text-white flex items-center justify-center text-2xl font-bold mb-3 shadow-lg">
+              {student.name?.charAt(0) || 'S'}
+            </div>
+            <h2 className="font-bold text-lg text-white">Hey, {student.name}</h2>
+            <p className="text-xs text-[#00D4FF]">{student.id}</p>
+          </div>
+
+          <div className="space-y-3 text-xs pt-3 border-t border-[#2B2B54]">
+            <div>
+              <p className="font-semibold text-[#8E8EAC]">Course</p>
+              <p className="text-white">BTech. {student.department}</p>
+            </div>
+            <div>
+              <p className="font-semibold text-[#8E8EAC]">Overall Attendance</p>
+              <p className={student.attendancePercentage < 75 ? 'text-[#FF4D7D] font-bold' : 'text-[#00E676] font-bold'}>
+                {student.attendancePercentage}%
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-[#8E8EAC]">Contact</p>
+              <p className="text-white">1234567890</p>
+            </div>
+            <div>
+              <p className="font-semibold text-[#8E8EAC]">Email</p>
+              <p className="text-white">{student.id.toLowerCase()}@college.edu</p>
+            </div>
+            <div>
+              <p className="font-semibold text-[#8E8EAC]">Address</p>
+              <p className="text-white">Chennai, Tamil Nadu</p>
+            </div>
+          </div>
+        </aside>
+
+        {/* CENTER CONTENT */}
+        <main className="lg:col-span-7 space-y-6">
+          {activeTab === 'home' && (
+            <>
+              <section>
+                <h2 className="text-xl font-bold mb-4 text-white">Attendance</h2>
+                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
+                  {attendanceCards.map((item, idx) => {
+                    const Icon = item.icon;
+                    return (
+                      <div key={idx} className={`group p-4 flex flex-col justify-between ${cardClass}`}>
+                        <div>
+                          <div className={`w-9 h-9 rounded-full ${item.color} text-[#0B0B1A] flex items-center justify-center mb-3 transition-transform duration-300 group-hover:scale-110`}>
+                            <Icon className="w-4 h-4" />
+                          </div>
+                          <h3 className="font-semibold text-xs leading-snug min-h-[32px] text-white">
+                            {item.name}
+                          </h3>
+                          <p className="text-lg font-bold mt-1 text-white">{item.ratio}</p>
+                        </div>
+
+                        <CircularProgress percentage={item.percent} color={item.ring} />
+
+                        <p className="text-[11px] text-center text-[#8E8EAC]">Last 24 Hours</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section>
+                <h2 className="text-xl font-bold mb-4 text-white">Today&apos;s Timetable</h2>
+                <div className="bg-[#15152C] border border-[#2B2B54] rounded-2xl shadow-lg overflow-hidden">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-[#111126] text-[#8E8EAC]">
+                      <tr>
+                        <th className="p-4">Time</th>
+                        <th className="p-4">Room No.</th>
+                        <th className="p-4">Subject</th>
+                        <th className="p-4">Type</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {timetable.map((row, idx) => (
+                        <tr key={idx} className="border-t border-[#2B2B54]/60 hover:bg-[#1E1E3F] transition">
+                          <td className="p-4">{row.time}</td>
+                          <td className="p-4 text-[#00D4FF]">{row.room}</td>
+                          <td className="p-4 font-medium">{row.subject}</td>
+                          <td className="p-4 text-[#8E8EAC]">{row.type}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
+          )}
+
+          {activeTab === 'timetable' && (
+            <section>
+              <h2 className="text-xl font-bold mb-4 text-white">Weekly Timetable & Attendance Log</h2>
+              <div className="bg-[#15152C] border border-[#2B2B54] p-6 rounded-2xl shadow-lg space-y-4">
+                {student.attendanceHistory?.length > 0 ? (
+                  student.attendanceHistory.map((log, idx) => (
+                    <div
+                      key={idx}
+                      className="flex justify-between items-center p-3 rounded-lg bg-[#111126] hover:bg-[#1E1E3F] transition-all duration-200 hover:translate-x-1"
+                    >
+                      <span className="font-medium text-sm">{log.date}</span>
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                          log.status === 'Present'
+                            ? 'bg-[#00E676]/20 text-[#00E676]'
+                            : 'bg-[#FF4D7D]/20 text-[#FF4D7D]'
+                        }`}
+                      >
+                        {log.status}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-[#8E8EAC]">No attendance logs recorded yet.</p>
+                )}
+              </div>
+            </section>
+          )}
+
+          {activeTab === 'examination' && (
+            <section>
+              <h2 className="text-xl font-bold mb-4 text-white">Semester Marklist</h2>
+              <div className="bg-[#15152C] border border-[#2B2B54] rounded-2xl shadow-lg overflow-hidden">
+                <table className="w-full text-sm text-left">
+                  <thead className="bg-[#111126] text-[#8E8EAC]">
+                    <tr>
+                      <th className="p-4">Subject</th>
+                      <th className="p-4">Marks</th>
+                      <th className="p-4">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      { name: 'Subject 1 (Core)', score: student.marks?.subject1 ?? 0 },
+                      { name: 'Subject 2 (Systems)', score: student.marks?.subject2 ?? 0 },
+                      { name: 'Subject 3 (Analytics)', score: student.marks?.subject3 ?? 0 },
+                    ].map((sub, idx) => (
+                      <tr key={idx} className="border-t border-[#2B2B54]/60 hover:bg-[#1E1E3F] transition">
+                        <td className="p-4 font-medium">{sub.name}</td>
+                        <td className="p-4 text-[#00D4FF]">{sub.score} / 100</td>
+                        <td className="p-4">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                              sub.score >= 50
+                                ? 'bg-[#00E676]/20 text-[#00E676]'
+                                : 'bg-[#FF4D7D]/20 text-[#FF4D7D]'
+                            }`}
+                          >
+                            {sub.score >= 50 ? 'Pass' : 'Fail'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </main>
+
+        {/* RIGHT SIDEBAR */}
+        <aside className="lg:col-span-3 space-y-6">
+          <section>
+            <h2 className="text-xl font-bold mb-4 text-white">Announcements</h2>
+            <div className={`p-5 space-y-4 ${cardClass}`}>
+              {announcements.map((item, idx) => (
+                <div key={idx} className="text-xs space-y-1 transition-transform duration-200 hover:translate-x-1">
+                  <p className="text-[#8E8EAC]">
+                    <span className="font-semibold text-[#00D4FF]">{item.title}</span> {item.text}
+                  </p>
+                  <p className="text-[11px] opacity-60">{item.time}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h2 className="text-xl font-bold mb-4 text-white">Teachers on leave</h2>
+            <div className="space-y-3">
+              {teachersOnLeave.map((t, idx) => (
+                <div key={idx} className={`p-4 flex items-center gap-3 ${cardClass}`}>
+                  <div className="w-10 h-10 rounded-full bg-[#7B61FF]/20 text-[#A793FF] flex items-center justify-center font-bold text-sm">
+                    {t.name.charAt(0)}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-white">{t.name}</p>
+                    <p className="text-xs text-[#8E8EAC]">{t.status}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}
