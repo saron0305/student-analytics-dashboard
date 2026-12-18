@@ -44,14 +44,36 @@ function CircularProgress({ percentage, color = '#FF4D7D' }) {
 }
 
 export default function StudentDashboard() {
-  const { currentUser, students, setCurrentUser } = useApp();
+  const { currentUser, students, announcements, changePassword, setCurrentUser } = useApp();
   const [activeTab, setActiveTab] = useState('home');
+
+  // Change Password Modal State
+  const [showPwdModal, setShowPwdModal] = useState(false);
+  const [pwdForm, setPwdForm] = useState({ old_password: '', new_password: '' });
+  const [pwdMsg, setPwdMsg] = useState({ text: '', isError: false });
 
   const student = students.find((s) => s.id === currentUser.data.id) || currentUser.data;
 
   const handleLogout = () => {
     localStorage.removeItem('eduTrackUser');
     setCurrentUser(null);
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPwdMsg({ text: '', isError: false });
+    try {
+      await changePassword({
+        role: 'student',
+        user_id: student.id,
+        old_password: pwdForm.old_password,
+        new_password: pwdForm.new_password,
+      });
+      setPwdMsg({ text: 'Password changed successfully!', isError: false });
+      setPwdForm({ old_password: '', new_password: '' });
+    } catch (err) {
+      setPwdMsg({ text: err.message, isError: true });
+    }
   };
 
   const attendanceCards = [
@@ -68,12 +90,6 @@ export default function StudentDashboard() {
     { time: '01–02 PM', room: '33-309', subject: 'MTH166', type: 'Lecture' },
   ];
 
-  const announcements = [
-    { title: 'Academic', text: 'Summer training internship with Live Projects.', time: '2 Minutes Ago' },
-    { title: 'Co-curricular', text: 'Global internship opportunity by Student organization.', time: '10 Minutes Ago' },
-    { title: 'Examination', text: 'Instructions for Mid Term Examination.', time: 'Yesterday' },
-  ];
-
   const teachersOnLeave = [
     { name: 'The Professor', status: 'Full Day' },
     { name: 'Lisa Manobal', status: 'Half Day' },
@@ -84,7 +100,7 @@ export default function StudentDashboard() {
     'bg-[#15152C] border border-[#2B2B54] rounded-2xl shadow-lg transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-[0_0_20px_rgba(123,97,255,0.2)] hover:border-[#7B61FF] cursor-pointer';
 
   return (
-    <div className="min-h-screen bg-[#0B0B1A] text-white">
+    <div className="min-h-screen text-white">
       {/* Top Navbar */}
       <header className="bg-[#111126] border-b border-[#2B2B54] px-6 py-3 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2 font-bold text-xl">
@@ -118,7 +134,10 @@ export default function StudentDashboard() {
             <FileText className="w-4 h-4" /> Examination
           </button>
           <button
-            onClick={() => alert('Password change feature coming soon!')}
+            onClick={() => {
+              setPwdMsg({ text: '', isError: false });
+              setShowPwdModal(true);
+            }}
             className="hidden md:flex items-center gap-1.5 px-3 py-2 text-[#8E8EAC] hover:text-white transition-all duration-200 hover:-translate-y-0.5"
           >
             <KeyRound className="w-4 h-4" /> Change Password
@@ -298,19 +317,25 @@ export default function StudentDashboard() {
           )}
         </main>
 
-        {/* RIGHT SIDEBAR */}
+        {/* RIGHT SIDEBAR: Live Announcements & Teachers on Leave */}
         <aside className="lg:col-span-3 space-y-6">
           <section>
             <h2 className="text-xl font-bold mb-4 text-white">Announcements</h2>
             <div className={`p-5 space-y-4 ${cardClass}`}>
-              {announcements.map((item, idx) => (
-                <div key={idx} className="text-xs space-y-1 transition-transform duration-200 hover:translate-x-1">
-                  <p className="text-[#8E8EAC]">
-                    <span className="font-semibold text-[#00D4FF]">{item.title}</span> {item.text}
-                  </p>
-                  <p className="text-[11px] opacity-60">{item.time}</p>
-                </div>
-              ))}
+              {announcements && announcements.length > 0 ? (
+                announcements.map((item, idx) => (
+                  <div key={item.id || idx} className="text-xs space-y-1 transition-transform duration-200 hover:translate-x-1">
+                    <p className="text-[#8E8EAC]">
+                      <span className="font-semibold text-[#00D4FF]">{item.title}</span> {item.text}
+                    </p>
+                    <p className="text-[11px] opacity-60">
+                      {item.time} • {item.author}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-[#8E8EAC]">No announcements posted yet.</p>
+              )}
             </div>
           </section>
 
@@ -332,6 +357,55 @@ export default function StudentDashboard() {
           </section>
         </aside>
       </div>
+
+      {/* Change Password Modal */}
+      {showPwdModal && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#15152C] rounded-xl w-full max-w-md border border-[#2B2B54] overflow-hidden shadow-2xl">
+            <div className="bg-[#111126] border-b border-[#2B2B54] px-6 py-4 flex justify-between items-center">
+              <h3 className="font-bold text-[#00D4FF]">Change Password</h3>
+              <button onClick={() => setShowPwdModal(false)} className="text-[#8E8EAC] hover:text-white">
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleChangePassword} className="p-6 space-y-4">
+              {pwdMsg.text && (
+                <p
+                  className={`text-xs p-2.5 rounded border ${
+                    pwdMsg.isError
+                      ? 'bg-[#FF4D7D]/10 text-[#FF4D7D] border-[#FF4D7D]/30'
+                      : 'bg-[#00E676]/10 text-[#00E676] border-[#00E676]/30'
+                  }`}
+                >
+                  {pwdMsg.text}
+                </p>
+              )}
+              <input
+                type="password"
+                placeholder="Current Password"
+                value={pwdForm.old_password}
+                onChange={(e) => setPwdForm({ ...pwdForm, old_password: e.target.value })}
+                className="w-full bg-[#0B0B1A] border border-[#2B2B54] text-white rounded-lg p-2.5 text-sm outline-none focus:border-[#00D4FF]"
+                required
+              />
+              <input
+                type="password"
+                placeholder="New Password"
+                value={pwdForm.new_password}
+                onChange={(e) => setPwdForm({ ...pwdForm, new_password: e.target.value })}
+                className="w-full bg-[#0B0B1A] border border-[#2B2B54] text-white rounded-lg p-2.5 text-sm outline-none focus:border-[#00D4FF]"
+                required
+              />
+              <button
+                type="submit"
+                className="w-full bg-gradient-to-r from-[#FF4D7D] to-[#7B61FF] text-white font-semibold py-2.5 rounded-lg text-sm hover:opacity-90 transition"
+              >
+                Update Password
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
