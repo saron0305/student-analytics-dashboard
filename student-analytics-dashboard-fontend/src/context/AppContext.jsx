@@ -1,7 +1,7 @@
 import { createContext, useState, useContext, useEffect } from 'react';
 
 const AppContext = createContext();
-const API_URL = 'http://127.0.0.1:8000/api';
+const API_URL = 'https://student-analytics-dashboard-1-s178.onrender.com/api';
 
 export const AppProvider = ({ children }) => {
   const [currentUser, setCurrentUser] = useState(() => {
