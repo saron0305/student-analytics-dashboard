@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import StudentQRScanner from '../components/StudentQRScanner';  
+import StudentQRScanner from '../components/StudentQRScanner';
 import {
   Home,
   Calendar,
@@ -22,20 +22,6 @@ function CircularProgress({ percentage, color = '#FF4D7D' }) {
 
   return (
     <div className="relative w-24 h-24 mx-auto my-3 transition-transform duration-300 group-hover:scale-105">
-      <StudentQRScanner
-  student={currentUser?.data}
-  onMarkPresent={async (stu) => {
-    if (updateStudentPerformance && stu) {
-      const currentAtt = Number(stu.attendancePercentage ?? 0);
-      await updateStudentPerformance(
-        stu.id,
-        stu.marks || { subject1: 0, subject2: 0, subject3: 0 },
-        Math.min(100, currentAtt + 1),
-        'Present'
-      );
-    }
-  }}
-/>
       <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
         <circle cx="50" cy="50" r={radius} fill="transparent" stroke="#2B2B54" strokeWidth="8" />
         <circle
@@ -59,7 +45,14 @@ function CircularProgress({ percentage, color = '#FF4D7D' }) {
 }
 
 export default function StudentDashboard() {
-  const { currentUser, students, announcements, changePassword, setCurrentUser } = useApp();
+  const {
+    currentUser,
+    students,
+    announcements,
+    changePassword,
+    setCurrentUser,
+    updateStudentPerformance,
+  } = useApp();
   const [activeTab, setActiveTab] = useState('home');
 
   // Change Password Modal State
@@ -88,6 +81,18 @@ export default function StudentDashboard() {
       setPwdForm({ old_password: '', new_password: '' });
     } catch (err) {
       setPwdMsg({ text: err.message, isError: true });
+    }
+  };
+
+  const handleMarkPresent = async (stu) => {
+    if (updateStudentPerformance && stu) {
+      const currentAtt = Number(stu.attendancePercentage ?? 0);
+      await updateStudentPerformance(
+        stu.id,
+        stu.marks || { subject1: 0, subject2: 0, subject3: 0 },
+        Math.min(100, currentAtt + 1),
+        'Present'
+      );
     }
   };
 
@@ -208,6 +213,9 @@ export default function StudentDashboard() {
         <main className="lg:col-span-7 space-y-6">
           {activeTab === 'home' && (
             <>
+              {/* QR Attendance Scanner */}
+              <StudentQRScanner student={student} onMarkPresent={handleMarkPresent} />
+
               <section>
                 <h2 className="text-xl font-bold mb-4 text-white">Attendance</h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
