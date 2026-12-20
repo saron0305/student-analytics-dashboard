@@ -22,7 +22,20 @@ function CircularProgress({ percentage, color = '#FF4D7D' }) {
 
   return (
     <div className="relative w-24 h-24 mx-auto my-3 transition-transform duration-300 group-hover:scale-105">
-      <StudentQRScanner student={studentInfo} onMarkPresent={handleMarkPresent} />
+      <StudentQRScanner
+  student={currentUser?.data}
+  onMarkPresent={async (stu) => {
+    if (updateStudentPerformance && stu) {
+      const currentAtt = Number(stu.attendancePercentage ?? 0);
+      await updateStudentPerformance(
+        stu.id,
+        stu.marks || { subject1: 0, subject2: 0, subject3: 0 },
+        Math.min(100, currentAtt + 1),
+        'Present'
+      );
+    }
+  }}
+/>
       <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
         <circle cx="50" cy="50" r={radius} fill="transparent" stroke="#2B2B54" strokeWidth="8" />
         <circle
