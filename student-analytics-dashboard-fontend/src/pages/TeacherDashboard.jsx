@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import AttendanceQR from '../components/AttendanceQR';
 import {
   Home,
   Inbox,
@@ -708,7 +709,7 @@ export default function TeacherDashboard() {
                   <p className="text-2xl font-bold text-emerald-400 mt-1">{avgAttendance}%</p>
                 </div>
               </div>
-
+                   <AttendanceQR department={teacherInfo.department} teacherId={teacherInfo.id} />
               <div className={`p-6 ${darkCard}`}>
                 <h3 className="font-semibold text-base text-white flex items-center gap-2 mb-4">
                   <Clock className="w-5 h-5 text-indigo-400" /> Today's Class Schedule
