@@ -80,6 +80,81 @@ export default function StudentDashboard() {
     setZoom(1);
   };
 
+  const processQRData = async (decodedText) => {
+  try {
+    const data = JSON.parse(decodedText);
+
+    if (data.type !== 'ATTENDANCE_QR') {
+      setQrMsg({ type: 'error', text: 'Invalid QR code.' });
+      return;
+    }
+    if (data.startsAt && Date.now() < data.startsAt) {
+      setQrMsg({
+        type: 'error',
+        text: `Class starts at ${data.startTime}. Scan then!`,
+      });
+      return;
+    }
+    if (Date.now() > data.expiresAt) {
+      setQrMsg({ type: 'error', text: 'Class QR session has expired!' });
+      return;
+    }
+    if (data.department !== student.department) {
+      setQrMsg({
+        type: 'error',
+        text: `This QR is for ${data.department} department only.`,
+      });
+      return;
+    }
+    if (data.networkIP) {
+      const ipRes = await fetch('https://api.ipify.org?format=json');
+      const ipData = await ipRes.json();
+      if (ipData.ip !== data.networkIP) {
+        setQrMsg({
+          type: 'error',
+          text: 'Wrong network! Connect to the classroom Wi-Fi.',
+        });
+        return;
+      }
+    }
+
+    if (updateStudentPerformance && student) {
+      const currentAtt = Number(student.attendancePercentage ?? 0);
+      await updateStudentPerformance(
+        student.id,
+        student.marks || { subject1: 0, subject2: 0, subject3: 0 },
+        Math.min(100, currentAtt + 1),
+        'Present'
+      );
+    }
+    setQrMsg({
+      type: 'success',
+      text: `Attendance marked as Present for ${data.subject || 'class'}!`,
+    });
+    stopScanner();
+  } catch {
+    setQrMsg({ type: 'error', text: 'Could not read attendance QR.' });
+  }
+};
+
+const handleScanFromImage = async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  setQrMsg({ type: '', text: '' });
+
+  try {
+    const html5Qr = new Html5Qrcode('hidden-qr-file-reader');
+    const decodedText = await html5Qr.scanFile(file, true);
+    await processQRData(decodedText);
+  } catch {
+    setQrMsg({
+      type: 'error',
+      text: 'No valid QR code found in that image.',
+    });
+  }
+  e.target.value = '';
+};
+
   const handleZoomChange = async (val) => {
     setZoom(val);
     const videoEl = document.querySelector('#direct-qr-reader video');
@@ -361,7 +436,7 @@ export default function StudentDashboard() {
                         <X className="w-3.5 h-3.5" /> Close Camera
                       </>
                     ) : (
-                      'Open Camera'
+                      'Open Camera, Upload QR'
                     )}
                   </button>
                 </div>
