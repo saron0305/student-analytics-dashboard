@@ -9,12 +9,9 @@ import {
   ClipboardList,
   Folder,
   Settings,
-  Bell,
   Edit3,
   Check,
   X,
-  ChevronLeft,
-  ChevronRight,
   LogOut,
   Search,
   Download,
@@ -45,6 +42,7 @@ export default function TeacherDashboard() {
   const [activeTab, setActiveTab] = useState('Home');
   const [searchQuery, setSearchQuery] = useState('');
   const [editingId, setEditingId] = useState(null);
+  const [currentTime, setCurrentTime] = useState(new Date());
   const [editForm, setEditForm] = useState({
     subject1: 0,
     subject2: 0,
@@ -53,6 +51,29 @@ export default function TeacherDashboard() {
     todayStatus: 'Present',
     remarks: '',
   });
+
+  // Update clock every 30 seconds for live class schedule status
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(new Date()), 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Class Schedule Slots (24-hour format HH:MM — edit times as needed)
+  const classSlots = [
+    { id: 1, subject: `${teacherInfo.department} Core Lecture`, room: 'Block A - 204', start: '09:30', end: '10:30' },
+    { id: 2, subject: 'Practical / Lab Session', room: 'Lab 2', start: '11:00', end: '12:00' },
+    { id: 3, subject: 'Student Mentoring & Review', room: 'Faculty Room', start: '14:00', end: '15:00' },
+  ];
+
+  const currentMinutes = currentTime.getHours() * 60 + currentTime.getMinutes();
+  const toMinutes = (timeStr) => {
+    const [h, m] = timeStr.split(':').map(Number);
+    return h * 60 + m;
+  };
+  const isSlotActive = (slot) =>
+    currentMinutes >= toMinutes(slot.start) && currentMinutes <= toMinutes(slot.end);
+
+  const activeSlot = classSlots.find(isSlotActive);
 
   // Local remarks map
   const [remarksMap, setRemarksMap] = useState(() => {
@@ -277,10 +298,6 @@ export default function TeacherDashboard() {
     .toUpperCase()
     .slice(0, 2);
 
-  const today = new Date();
-  const monthYear = today.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  const currentDay = today.getDate();
-
   const navItems = [
     { name: 'Home', icon: Home },
     { name: 'Inbox', icon: Inbox },
@@ -290,9 +307,6 @@ export default function TeacherDashboard() {
     { name: 'Files', icon: Folder },
     { name: 'Settings', icon: Settings },
   ];
-
-  const days = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
-  const calendarDates = Array.from({ length: 28 }, (_, i) => i + 1);
 
   // Reusable Students Table Component
   const renderStudentsTable = () => (
@@ -515,7 +529,7 @@ export default function TeacherDashboard() {
               <button
                 type="button"
                 onClick={exportMarklistCSV}
-                className="w-full inline-flex items-center justify-center gap-1.5 bg-white text-indigo-700 text-xs font-semibold py-2 rounded-lg hover:bg-indigo-50 transition"
+                className="w-full bg-white text-indigo-700 font-semibold text-xs py-2 rounded-lg hover:bg-slate-100 transition inline-flex items-center justify-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" /> Download CSV
               </button>
@@ -524,170 +538,105 @@ export default function TeacherDashboard() {
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 py-2 text-xs font-medium text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
+              className="w-full flex items-center justify-center gap-2 text-xs font-semibold text-rose-400 hover:bg-rose-500/15 py-2.5 rounded-xl transition"
             >
-              <LogOut className="w-3.5 h-3.5" /> Logout
+              <LogOut className="w-4 h-4" /> Logout
             </button>
           </div>
         </aside>
 
-        {/* ================= CENTER MAIN SECTION ================= */}
+        {/* ================= MAIN CONTENT ================= */}
         <main className="flex-1 w-full space-y-5">
-          {/* Greeting + Search Bar */}
-          <div className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${darkCard}`}>
+          {/* Header Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-white">
-                {activeTab === 'Home' ? `Good Morning, ${teacherInfo.name}` : activeTab}
-              </h1>
+              <h1 className="text-2xl font-bold text-white">{activeTab}</h1>
               <p className="text-xs text-slate-400">
                 {teacherInfo.department} Department • Teacher Portal
               </p>
             </div>
-            <div className="flex items-center gap-2">
+
+            <div className="flex items-center gap-3">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search student..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-slate-900/70 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 outline-none"
+                  className="bg-slate-800/80 border border-slate-700 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500"
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('Inbox')}
-                className="p-2 rounded-xl bg-slate-800 text-slate-300 hover:bg-indigo-600 hover:text-white transition"
-              >
-                <Bell className="w-4 h-4" />
-              </button>
+
+              <div className="flex items-center gap-2 bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-1.5">
+                <div className="w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">
+                  {initials}
+                </div>
+                <div className="hidden sm:block text-left">
+                  <p className="text-xs font-semibold text-white leading-tight">{teacherInfo.name}</p>
+                  <p className="text-[10px] text-slate-400">{teacherInfo.department} Teacher</p>
+                </div>
+              </div>
             </div>
           </div>
 
           {/* ================= TAB 1: HOME ================= */}
           {activeTab === 'Home' && (
-            <>
-              <div className="bg-gradient-to-r from-[#312e81] via-[#4338ca] to-[#4f46e5] rounded-2xl p-6 text-white shadow-lg border border-indigo-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all duration-300 ease-out hover:-translate-y-1.5 hover:shadow-2xl">
-                <div>
-                  <p className="text-base sm:text-lg font-medium text-indigo-50">
-                    <span className="font-bold text-white">{teacherInfo.department}</span> Department —{' '}
-                    <span className="font-bold text-white">{avgAttendance}%</span> Avg Attendance
-                  </p>
-                  <p className="text-xs text-indigo-200 mt-1">
-                    Class average score: <strong>{avgClassMarks}%</strong> • Pass rate:{' '}
-                    <strong>{passPercentage}%</strong>
-                  </p>
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className={`p-5 ${darkCard}`}>
+                  <p className="text-xs text-slate-400">Total Students</p>
+                  <p className="text-2xl font-bold text-white mt-1">{deptStudents.length}</p>
                 </div>
-                <div className="flex gap-3 shrink-0">
-                  <div className="bg-white/10 backdrop-blur-sm border border-white/15 px-4 py-2 rounded-xl text-center">
-                    <p className="text-xl font-bold">{deptStudents.length}</p>
-                    <p className="text-[10px] text-indigo-100">Students</p>
-                  </div>
-                  <div className="bg-rose-500/25 border border-rose-300/30 px-4 py-2 rounded-xl text-center">
-                    <p className="text-xl font-bold text-rose-100">{atRiskStudents.length}</p>
-                    <p className="text-[10px] text-rose-100">At-Risk (&lt;75%)</p>
-                  </div>
+                <div className={`p-5 ${darkCard}`}>
+                  <p className="text-xs text-slate-400">Average Attendance</p>
+                  <p className="text-2xl font-bold text-emerald-400 mt-1">{avgAttendance}%</p>
+                </div>
+                <div className={`p-5 ${darkCard}`}>
+                  <p className="text-xs text-slate-400">At Risk (&lt;75%)</p>
+                  <p className="text-2xl font-bold text-rose-400 mt-1 flex items-center gap-2">
+                    {atRiskStudents.length}
+                    {atRiskStudents.length > 0 && <AlertTriangle className="w-5 h-5" />}
+                  </p>
                 </div>
               </div>
 
-              {atRiskStudents.length > 0 && (
-                <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-200 flex items-center gap-2.5 text-xs sm:text-sm">
-                  <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
-                  <span>
-                    <strong>{atRiskStudents.length} student(s)</strong> below 75% attendance:{' '}
-                    {atRiskStudents.map((s) => `${s.name} (${s.attendancePercentage}%)`).join(', ')}
-                  </span>
-                </div>
-              )}
+              <div className={`p-5 ${darkCard}`}>
+                <h3 className="font-semibold text-base text-white flex items-center gap-2 mb-3">
+                  <Award className="w-5 h-5 text-amber-400" /> Top Performers
+                </h3>
+                {topStudents.length === 0 ? (
+                  <p className="text-xs text-slate-400">No students available yet.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {topStudents.map((s, idx) => (
+                      <div key={s.id} className="bg-slate-800/70 border border-slate-700/50 rounded-xl p-3">
+                        <p className="text-xs text-indigo-400 font-semibold">#{idx + 1}</p>
+                        <p className="font-semibold text-sm text-white">{s.name}</p>
+                        <p className="text-xs text-slate-400">Avg Marks: {s.avgMarks}%</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               {renderStudentsTable()}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className={`p-5 ${darkCard}`}>
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-semibold text-sm text-white">Top Students</h3>
-                    <span className="text-xs text-slate-400">{teacherInfo.department}</span>
-                  </div>
-                  <div className="space-y-3">
-                    {topStudents.length === 0 ? (
-                      <p className="text-xs text-slate-400">No student data available yet.</p>
-                    ) : (
-                      topStudents.map((s) => (
-                        <div
-                          key={s.id}
-                          className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 border border-slate-700/50 transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-500/40"
-                        >
-                          <div className="w-10 h-10 rounded-full bg-indigo-500/20 text-indigo-300 font-bold text-xs flex items-center justify-center shrink-0">
-                            {(s.name || 'S').slice(0, 2).toUpperCase()}
-                          </div>
-                          <div>
-                            <p className="text-sm font-semibold text-white">{s.name}</p>
-                            <p className="text-xs text-amber-400 font-medium">
-                              Overall score: {s.avgMarks}%
-                            </p>
-                          </div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-
-                <div className={`p-5 ${darkCard}`}>
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-semibold text-sm text-white">Department Groups</h3>
-                    <span className="text-xs text-indigo-400 font-medium">{teacherInfo.department}</span>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                      <div>
-                        <p className="text-sm font-semibold text-white">Faculty Group</p>
-                        <p className="text-xs text-slate-400">
-                          {teacherInfo.department} department updates
-                        </p>
-                      </div>
-                      <span className="w-7 h-7 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center">
-                        3+
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                      <div>
-                        <p className="text-sm font-semibold text-white">
-                          {teacherInfo.department} Batch
-                        </p>
-                        <p className="text-xs text-slate-400">{deptStudents.length} active students</p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </>
+            </div>
           )}
 
-          {/* ================= TAB 2: INBOX (ANNOUNCEMENTS) ================= */}
+          {/* ================= TAB 2: INBOX ================= */}
           {activeTab === 'Inbox' && (
-            <div className={`p-6 space-y-4 ${darkCard}`}>
-              <h3 className="font-semibold text-lg text-white flex items-center gap-2">
-                <Inbox className="w-5 h-5 text-indigo-400" /> Admin Announcements & Messages
-              </h3>
+            <div className={`p-5 ${darkCard} space-y-3`}>
+              <h3 className="font-semibold text-base text-white">Admin Announcements</h3>
               {adminNotices.length === 0 ? (
-                <p className="text-sm text-slate-400 py-6 text-center">
-                  No new announcements from Admin yet.
-                </p>
+                <p className="text-xs text-slate-400">No announcements from Admin yet.</p>
               ) : (
-                <div className="space-y-3">
-                  {adminNotices.map((n) => (
-                    <div
-                      key={n.id}
-                      className="p-4 rounded-xl bg-slate-800/60 border border-slate-700/60"
-                    >
-                      <div className="flex justify-between items-center mb-1">
-                        <p className="font-semibold text-white text-sm">{n.title}</p>
-                        <span className="text-[11px] text-slate-400">{n.date}</span>
-                      </div>
-                      <p className="text-xs text-slate-300">{n.text}</p>
-                    </div>
-                  ))}
-                </div>
+                adminNotices.map((n, idx) => (
+                  <div key={n.id || idx} className="p-3 bg-slate-800/70 border border-slate-700/50 rounded-xl">
+                    <p className="text-sm font-semibold text-indigo-300">{n.title}</p>
+                    <p className="text-xs text-slate-300 mt-1">{n.text}</p>
+                  </div>
+                ))
               )}
             </div>
           )}
@@ -709,30 +658,74 @@ export default function TeacherDashboard() {
                   <p className="text-2xl font-bold text-emerald-400 mt-1">{avgAttendance}%</p>
                 </div>
               </div>
-                   <AttendanceQR department={teacherInfo.department} teacherId={teacherInfo.id} />
+
+              {/* QR Attendance Session Generator */}
+              <AttendanceQR department={teacherInfo.department} teacherId={teacherInfo.id} />
+
+              {/* Schedule-Based Live Attendance Status */}
               <div className={`p-6 ${darkCard}`}>
-                <h3 className="font-semibold text-base text-white flex items-center gap-2 mb-4">
-                  <Clock className="w-5 h-5 text-indigo-400" /> Today's Class Schedule
-                </h3>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <h3 className="font-semibold text-base text-white flex items-center gap-2">
+                    <Clock className="w-5 h-5 text-indigo-400" /> Today&apos;s Class Schedule
+                  </h3>
+                  <span
+                    className={`text-[11px] font-semibold px-3 py-1 rounded-full ${
+                      activeSlot
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-slate-700/70 text-slate-300'
+                    }`}
+                  >
+                    {activeSlot ? `Active: ${activeSlot.start} - ${activeSlot.end}` : 'Outside Class Hours'}
+                  </span>
+                </div>
+
                 <div className="space-y-3">
-                  {[
-                    { time: '09:30 AM - 10:30 AM', subject: `${teacherInfo.department} Core Lecture`, room: 'Block A - 204' },
-                    { time: '11:00 AM - 12:00 PM', subject: 'Practical / Lab Session', room: 'Lab 2' },
-                    { time: '02:00 PM - 03:00 PM', subject: 'Student Mentoring & Attendance Review', room: 'Faculty Room' },
-                  ].map((slot, idx) => (
-                    <div
-                      key={idx}
-                      className="flex flex-wrap justify-between items-center p-3.5 rounded-xl bg-slate-800/60 border border-slate-700/50"
-                    >
-                      <div>
-                        <p className="text-sm font-semibold text-white">{slot.subject}</p>
-                        <p className="text-xs text-slate-400">{slot.room}</p>
+                  {classSlots.map((slot) => {
+                    const active = isSlotActive(slot);
+                    return (
+                      <div
+                        key={slot.id}
+                        className={`flex flex-wrap justify-between items-center p-4 rounded-xl border transition ${
+                          active
+                            ? 'bg-emerald-500/10 border-emerald-500/40'
+                            : 'bg-slate-800/60 border-slate-700/50 opacity-75'
+                        }`}
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-white">{slot.subject}</p>
+                          <p className="text-xs text-slate-400">
+                            {slot.room} • {slot.start} - {slot.end}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 mt-2 sm:mt-0">
+                          <span
+                            className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${
+                              active
+                                ? 'bg-emerald-500/20 text-emerald-300'
+                                : 'bg-slate-700 text-slate-400'
+                            }`}
+                          >
+                            {active ? '● Live Now' : 'Locked'}
+                          </span>
+
+                          {active && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                document
+                                  .getElementById('teacher-students-table')
+                                  ?.scrollIntoView({ behavior: 'smooth' })
+                              }
+                              className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+                            >
+                              Take Attendance
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <span className="text-xs font-medium text-indigo-300 bg-indigo-500/15 px-3 py-1 rounded-full">
-                        {slot.time}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -745,80 +738,59 @@ export default function TeacherDashboard() {
 
           {/* ================= TAB 5: TESTS ================= */}
           {activeTab === 'Tests' && (
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className={`p-5 ${darkCard}`}>
-                  <p className="text-xs text-slate-400">Class Average Score</p>
+            <div className={`p-5 ${darkCard}`}>
+              <h3 className="font-semibold text-base text-white mb-4">Class Test Analytics</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="bg-slate-800/70 p-4 rounded-xl border border-slate-700/50">
+                  <p className="text-xs text-slate-400">Class Average Marks</p>
                   <p className="text-2xl font-bold text-indigo-400 mt-1">{avgClassMarks}%</p>
                 </div>
-                <div className={`p-5 ${darkCard}`}>
-                  <p className="text-xs text-slate-400">Pass Percentage (&gt;=40%)</p>
+                <div className="bg-slate-800/70 p-4 rounded-xl border border-slate-700/50">
+                  <p className="text-xs text-slate-400">Pass Percentage (&ge;40%)</p>
                   <p className="text-2xl font-bold text-emerald-400 mt-1">{passPercentage}%</p>
                 </div>
-                <div className={`p-5 ${darkCard}`}>
-                  <p className="text-xs text-slate-400">Top Performer</p>
-                  <p className="text-lg font-bold text-amber-400 mt-1 flex items-center gap-1.5">
-                    <Award className="w-5 h-5" />
-                    {topStudents[0] ? topStudents[0].name : 'N/A'}
-                  </p>
-                </div>
               </div>
-
-              {renderStudentsTable()}
             </div>
           )}
 
           {/* ================= TAB 6: FILES ================= */}
           {activeTab === 'Files' && (
-            <div className={`p-6 space-y-5 ${darkCard}`}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-semibold text-lg text-white flex items-center gap-2">
-                  <Folder className="w-5 h-5 text-indigo-400" /> {teacherInfo.department} Study Materials & Reports
-                </h3>
-                <button
-                  type="button"
-                  onClick={exportMarklistCSV}
-                  className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition"
-                >
-                  <Download className="w-3.5 h-3.5" /> Export Marklist CSV
-                </button>
-              </div>
-
+            <div className={`p-5 ${darkCard} space-y-4`}>
+              <h3 className="font-semibold text-base text-white">Study Materials & Notes</h3>
               <form onSubmit={handleAddFile} className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Add material title (e.g., Unit 3 Question Bank)..."
+                  placeholder="Enter file / note title..."
                   value={newFileTitle}
                   onChange={(e) => setNewFileTitle(e.target.value)}
-                  className="flex-1 bg-slate-900/70 border border-slate-700 rounded-xl px-4 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 outline-none"
+                  className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-indigo-500"
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg inline-flex items-center gap-1"
                 >
-                  <Plus className="w-4 h-4" /> Add
+                  <Plus className="w-3.5 h-3.5" /> Add
                 </button>
               </form>
-
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {filesList.map((f) => (
                   <div
                     key={f.id}
-                    className="flex items-center justify-between p-3.5 rounded-xl bg-slate-800/60 border border-slate-700/50"
+                    className="flex items-center justify-between p-3 bg-slate-800/60 border border-slate-700/50 rounded-xl"
                   >
-                    <div className="flex items-center gap-3">
-                      <FileText className="w-5 h-5 text-indigo-400" />
+                    <div className="flex items-center gap-2.5">
+                      <FileText className="w-4 h-4 text-indigo-400" />
                       <div>
-                        <p className="text-sm font-medium text-white">{f.title}</p>
-                        <p className="text-[11px] text-slate-400">
-                          {f.type} • Added {f.date}
+                        <p className="text-xs font-semibold text-white">{f.title}</p>
+                        <p className="text-[10px] text-slate-400">
+                          {f.type} • {f.date}
                         </p>
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDeleteFile(f.id)}
-                      className="text-slate-500 hover:text-rose-400 p-1"
+                      className="text-rose-400 hover:bg-rose-500/15 p-1.5 rounded-lg"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -830,120 +802,20 @@ export default function TeacherDashboard() {
 
           {/* ================= TAB 7: SETTINGS ================= */}
           {activeTab === 'Settings' && (
-            <div className={`p-6 space-y-5 ${darkCard}`}>
-              <h3 className="font-semibold text-lg text-white flex items-center gap-2">
-                <Settings className="w-5 h-5 text-indigo-400" /> Teacher Profile & Settings
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                  <p className="text-xs text-slate-400">Full Name</p>
-                  <p className="font-semibold text-white mt-1">{teacherInfo.name}</p>
-                </div>
-                <div className="p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                  <p className="text-xs text-slate-400">Teacher ID</p>
-                  <p className="font-semibold text-white mt-1">{teacherInfo.id}</p>
-                </div>
-                <div className="p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                  <p className="text-xs text-slate-400">Department</p>
-                  <p className="font-semibold text-indigo-400 mt-1">{teacherInfo.department}</p>
-                </div>
-                <div className="p-4 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                  <p className="text-xs text-slate-400">Email / Contact</p>
-                  <p className="font-semibold text-white mt-1">
-                    {teacherInfo.email || teacherInfo.phone || 'Not provided'}
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition"
-              >
-                <LogOut className="w-4 h-4" /> Logout from Portal
-              </button>
+            <div className={`p-5 ${darkCard} space-y-2 text-sm`}>
+              <h3 className="font-semibold text-base text-white mb-3">Teacher Profile</h3>
+              <p>
+                <span className="text-slate-400">Name:</span> {teacherInfo.name}
+              </p>
+              <p>
+                <span className="text-slate-400">ID:</span> {teacherInfo.id}
+              </p>
+              <p>
+                <span className="text-slate-400">Department:</span> {teacherInfo.department}
+              </p>
             </div>
           )}
         </main>
-
-        {/* ================= RIGHT PANEL: PROFILE + CALENDAR + TIMELINE ================= */}
-        <aside className="w-full lg:w-72 shrink-0 space-y-5">
-          <div className={`p-5 flex items-center justify-between ${darkCard}`}>
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 font-bold flex items-center justify-center text-sm shrink-0">
-                {initials}
-              </div>
-              <div>
-                <p className="font-bold text-sm text-white">{teacherInfo.name}</p>
-                <p className="text-xs text-slate-400">{teacherInfo.department} Teacher</p>
-              </div>
-            </div>
-            <span className="text-[11px] font-medium text-emerald-400 bg-emerald-500/15 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-              ● online
-            </span>
-          </div>
-
-          <div className={`p-5 ${darkCard}`}>
-            <div className="flex items-center justify-between mb-4">
-              <h4 className="font-semibold text-sm text-white">{monthYear}</h4>
-              <div className="flex gap-1 text-slate-400">
-                <ChevronLeft className="w-4 h-4" />
-                <ChevronRight className="w-4 h-4" />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-slate-500 mb-2">
-              {days.map((d) => (
-                <span key={d}>{d}</span>
-              ))}
-            </div>
-
-            <div className="grid grid-cols-7 gap-1 text-center text-xs">
-              {calendarDates.map((date) => (
-                <span
-                  key={date}
-                  className={`py-1.5 rounded-lg font-medium transition ${
-                    date === currentDay
-                      ? 'bg-indigo-600 text-white font-bold shadow'
-                      : 'text-slate-300 hover:bg-slate-800'
-                  }`}
-                >
-                  {date}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className={`p-5 ${darkCard}`}>
-            <h4 className="font-semibold text-sm text-white mb-3">Timeline</h4>
-            <div className="space-y-3">
-              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                <p className="text-xs font-semibold text-white">
-                  {teacherInfo.department} Attendance Review
-                </p>
-                <div className="flex justify-between text-[11px] mt-1">
-                  <span className="text-rose-400 font-medium">Dept: {teacherInfo.department}</span>
-                  <span className="text-slate-400">10:00 AM</span>
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                <p className="text-xs font-semibold text-white">Internal Marks Verification</p>
-                <div className="flex justify-between text-[11px] mt-1">
-                  <span className="text-indigo-400 font-medium">{deptStudents.length} Students</span>
-                  <span className="text-slate-400">11:30 AM</span>
-                </div>
-              </div>
-              <div className="p-3 rounded-xl bg-slate-800/60 border border-slate-700/50">
-                <p className="text-xs font-semibold text-white">Department Analytics Sync</p>
-                <div className="flex justify-between text-[11px] mt-1">
-                  <span className="text-emerald-400 font-medium">Cloud Ready</span>
-                  <span className="text-slate-400">3:00 PM</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </aside>
       </div>
     </div>
   );
