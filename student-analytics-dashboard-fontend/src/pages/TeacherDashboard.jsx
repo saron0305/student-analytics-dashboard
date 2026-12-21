@@ -42,7 +42,9 @@ export default function TeacherDashboard() {
   const deptStudents = (students || []).filter((s) => s.department === teacherInfo.department);
 
   // State
-  const [activeTab, setActiveTab] = useState('Home');
+  const [activeTab, setActiveTab] = useState(() => {
+  return localStorage.getItem('teacherActiveTab') || 'Home';
+});
   const [searchQuery, setSearchQuery] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -98,9 +100,9 @@ export default function TeacherDashboard() {
   });
   const [newFileTitle, setNewFileTitle] = useState('');
 
-  useEffect(() => {
-    localStorage.setItem(`teacherFiles_${teacherInfo.department}`, JSON.stringify(filesList));
-  }, [filesList, teacherInfo.department]);
+ useEffect(() => {
+  localStorage.setItem('teacherActiveTab', activeTab);
+}, [activeTab]);
 
   useEffect(() => {
     try {
