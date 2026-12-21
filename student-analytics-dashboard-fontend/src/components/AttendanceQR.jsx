@@ -3,12 +3,38 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { QrCode, Clock, XCircle, CalendarClock } from 'lucide-react';
 
 export default function AttendanceQR({ department, teacherId }) {
+  const storageKey = `activeQR_${department}_${teacherId}`;
+
   const [subject, setSubject] = useState(`${department} Core Lecture`);
   const [startTime, setStartTime] = useState('09:30');
   const [endTime, setEndTime] = useState('10:30');
-  const [session, setSession] = useState(null);
+
+  const [session, setSession] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (!saved) return null;
+      const parsed = JSON.parse(saved);
+      if (parsed && parsed.expiresAt > Date.now()) {
+        return parsed;
+      }
+      localStorage.removeItem(storageKey);
+      return null;
+    } catch {
+      return null;
+    }
+  });
+
   const [statusMsg, setStatusMsg] = useState('');
-  const [timeLeft, setTimeLeft] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (!saved) return 0;
+      const parsed = JSON.parse(saved);
+      return parsed ? Math.max(0, Math.floor((parsed.expiresAt - Date.now()) / 1000)) : 0;
+    } catch {
+      return 0;
+    }
+  });
 
   // Convert HH:MM to today's timestamp
   const getTodayTimestamp = (timeStr) => {
@@ -41,7 +67,9 @@ export default function AttendanceQR({ department, teacherId }) {
       token,
     });
 
-    setSession({ payload, startsAt, expiresAt, subject, startTime, endTime });
+    const newSession = { payload, startsAt, expiresAt, subject, startTime, endTime };
+    setSession(newSession);
+    localStorage.setItem(storageKey, JSON.stringify(newSession));
     setTimeLeft(Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)));
   };
 
@@ -50,10 +78,13 @@ export default function AttendanceQR({ department, teacherId }) {
     const timer = setInterval(() => {
       const remaining = Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000));
       setTimeLeft(remaining);
-      if (remaining === 0) clearInterval(timer);
+      if (remaining === 0) {
+        clearInterval(timer);
+        localStorage.removeItem(storageKey);
+      }
     }, 1000);
     return () => clearInterval(timer);
-  }, [session]);
+  }, [session, storageKey]);
 
   const formatTime = (sec) => {
     const h = Math.floor(sec / 3600);
