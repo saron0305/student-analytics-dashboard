@@ -115,6 +115,35 @@ export default function StudentDashboard() {
               });
               return;
             }
+            // 1. 15-sec Rotating QR Check (WhatsApp photo share block)
+if (data.qrExpiresAt && Date.now() > data.qrExpiresAt) {
+  setQrMsg({
+    type: 'error',
+    text: 'QR expired! Scan the live QR from the teacher screen.',
+  });
+  return;
+}
+
+// 2. Network / Wi-Fi IP Check
+if (data.networkIP) {
+  try {
+    const ipRes = await fetch('https://api.ipify.org?format=json');
+    const ipData = await ipRes.json();
+    if (ipData.ip !== data.networkIP) {
+      setQrMsg({
+        type: 'error',
+        text: 'Wrong network! Connect to the classroom Wi-Fi to mark attendance.',
+      });
+      return;
+    }
+  } catch {
+    setQrMsg({
+      type: 'error',
+      text: 'Could not verify your network. Try again.',
+    });
+    return;
+  }
+}
 
             if (updateStudentPerformance && student) {
               const currentAtt = Number(student.attendancePercentage ?? 0);
