@@ -67,6 +67,7 @@ export default function StudentDashboard() {
   // Direct Camera QR Scanner State
   const [scanning, setScanning] = useState(false);
   const [qrMsg, setQrMsg] = useState({ type: '', text: '' });
+  const [zoom, setZoom] = useState(1);
   const scannerRef = useRef(null);
 
   const student = students.find((s) => s.id === currentUser.data.id) || currentUser.data;
@@ -76,6 +77,20 @@ export default function StudentDashboard() {
       await scannerRef.current.stop().catch(() => {});
     }
     setScanning(false);
+    setZoom(1);
+  };
+
+  const handleZoomChange = async (val) => {
+    setZoom(val);
+    const videoEl = document.querySelector('#direct-qr-reader video');
+    const track = videoEl?.srcObject?.getVideoTracks?.()[0];
+    if (track && track.applyConstraints) {
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: Number(val) }] });
+      } catch {
+        // Device camera zoom support illa na ignore pannum
+      }
+    }
   };
 
   useEffect(() => {
@@ -116,34 +131,34 @@ export default function StudentDashboard() {
               return;
             }
             // 1. 15-sec Rotating QR Check (WhatsApp photo share block)
-if (data.qrExpiresAt && Date.now() > data.qrExpiresAt) {
-  setQrMsg({
-    type: 'error',
-    text: 'QR expired! Scan the live QR from the teacher screen.',
-  });
-  return;
-}
+            if (data.qrExpiresAt && Date.now() > data.qrExpiresAt) {
+              setQrMsg({
+                type: 'error',
+                text: 'QR expired! Scan the live QR from the teacher screen.',
+              });
+              return;
+            }
 
-// 2. Network / Wi-Fi IP Check
-if (data.networkIP) {
-  try {
-    const ipRes = await fetch('https://api.ipify.org?format=json');
-    const ipData = await ipRes.json();
-    if (ipData.ip !== data.networkIP) {
-      setQrMsg({
-        type: 'error',
-        text: 'Wrong network! Connect to the classroom Wi-Fi to mark attendance.',
-      });
-      return;
-    }
-  } catch {
-    setQrMsg({
-      type: 'error',
-      text: 'Could not verify your network. Try again.',
-    });
-    return;
-  }
-}
+            // 2. Network / Wi-Fi IP Check
+            if (data.networkIP) {
+              try {
+                const ipRes = await fetch('https://api.ipify.org?format=json');
+                const ipData = await ipRes.json();
+                if (ipData.ip !== data.networkIP) {
+                  setQrMsg({
+                    type: 'error',
+                    text: 'Wrong network! Connect to the classroom Wi-Fi to mark attendance.',
+                  });
+                  return;
+                }
+              } catch {
+                setQrMsg({
+                  type: 'error',
+                  text: 'Could not verify your network. Try again.',
+                });
+                return;
+              }
+            }
 
             if (updateStudentPerformance && student) {
               const currentAtt = Number(student.attendancePercentage ?? 0);
@@ -369,9 +384,26 @@ if (data.networkIP) {
                 )}
 
                 {scanning && (
-                  <div className="rounded-xl overflow-hidden bg-black border border-[#2B2B54]">
-                    <div id="direct-qr-reader" className="w-full" />
-                  </div>
+                  <>
+                    <div className="rounded-xl overflow-hidden bg-black border border-[#2B2B54]">
+                      <div id="direct-qr-reader" className="w-full" />
+                    </div>
+                    <div className="px-2 pt-2">
+                      <label className="text-[11px] text-[#8E8EAC] flex justify-between mb-1">
+                        <span>Camera Zoom</span>
+                        <span>{zoom}x</span>
+                      </label>
+                      <input
+                        type="range"
+                        min="1"
+                        max="5"
+                        step="0.5"
+                        value={zoom}
+                        onChange={(e) => handleZoomChange(e.target.value)}
+                        className="w-full accent-[#00D4FF]"
+                      />
+                    </div>
+                  </>
                 )}
               </div>
 
