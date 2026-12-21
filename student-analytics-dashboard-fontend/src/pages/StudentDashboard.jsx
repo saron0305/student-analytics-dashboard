@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import StudentQRScanner from '../components/StudentQRScanner';
+import { Html5Qrcode } from 'html5-qrcode';
 import {
   Home,
   Calendar,
@@ -13,6 +13,10 @@ import {
   Shield,
   Sigma,
   GraduationCap,
+  Camera,
+  X,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 
 function CircularProgress({ percentage, color = '#FF4D7D' }) {
@@ -60,7 +64,92 @@ export default function StudentDashboard() {
   const [pwdForm, setPwdForm] = useState({ old_password: '', new_password: '' });
   const [pwdMsg, setPwdMsg] = useState({ text: '', isError: false });
 
+  // Direct Camera QR Scanner State
+  const [scanning, setScanning] = useState(false);
+  const [qrMsg, setQrMsg] = useState({ type: '', text: '' });
+  const scannerRef = useRef(null);
+
   const student = students.find((s) => s.id === currentUser.data.id) || currentUser.data;
+
+  const stopScanner = async () => {
+    if (scannerRef.current && scannerRef.current.isScanning) {
+      await scannerRef.current.stop().catch(() => {});
+    }
+    setScanning(false);
+  };
+
+  useEffect(() => {
+    if (!scanning) return;
+
+    const html5QrCode = new Html5Qrcode('direct-qr-reader');
+    scannerRef.current = html5QrCode;
+
+    html5QrCode
+      .start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        async (decodedText) => {
+          try {
+            const data = JSON.parse(decodedText);
+
+            if (data.type !== 'ATTENDANCE_QR') {
+              setQrMsg({ type: 'error', text: 'Invalid QR code.' });
+              return;
+            }
+            if (data.startsAt && Date.now() < data.startsAt) {
+              setQrMsg({
+                type: 'error',
+                text: `Class starts at ${data.startTime}. Scan then!`,
+              });
+              return;
+            }
+            if (Date.now() > data.expiresAt) {
+              setQrMsg({ type: 'error', text: 'Class QR session has expired!' });
+              stopScanner();
+              return;
+            }
+            if (data.department !== student.department) {
+              setQrMsg({
+                type: 'error',
+                text: `This QR is for ${data.department} department only.`,
+              });
+              return;
+            }
+
+            if (updateStudentPerformance && student) {
+              const currentAtt = Number(student.attendancePercentage ?? 0);
+              await updateStudentPerformance(
+                student.id,
+                student.marks || { subject1: 0, subject2: 0, subject3: 0 },
+                Math.min(100, currentAtt + 1),
+                'Present'
+              );
+            }
+            setQrMsg({
+              type: 'success',
+              text: `Attendance marked as Present for ${data.subject || 'class'}!`,
+            });
+            stopScanner();
+          } catch {
+            setQrMsg({ type: 'error', text: 'Could not read attendance QR.' });
+          }
+        },
+        () => {}
+      )
+      .catch(() => {
+        setQrMsg({
+          type: 'error',
+          text: 'Camera access denied or unavailable. Browser permission allow pannunga.',
+        });
+        setScanning(false);
+      });
+
+    return () => {
+      if (html5QrCode.isScanning) {
+        html5QrCode.stop().catch(() => {});
+      }
+    };
+  }, [scanning, student, updateStudentPerformance]);
 
   const handleLogout = () => {
     localStorage.removeItem('eduTrackUser');
@@ -81,18 +170,6 @@ export default function StudentDashboard() {
       setPwdForm({ old_password: '', new_password: '' });
     } catch (err) {
       setPwdMsg({ text: err.message, isError: true });
-    }
-  };
-
-  const handleMarkPresent = async (stu) => {
-    if (updateStudentPerformance && stu) {
-      const currentAtt = Number(stu.attendancePercentage ?? 0);
-      await updateStudentPerformance(
-        stu.id,
-        stu.marks || { subject1: 0, subject2: 0, subject3: 0 },
-        Math.min(100, currentAtt + 1),
-        'Present'
-      );
     }
   };
 
@@ -213,8 +290,61 @@ export default function StudentDashboard() {
         <main className="lg:col-span-7 space-y-6">
           {activeTab === 'home' && (
             <>
-              {/* QR Attendance Scanner */}
-              <StudentQRScanner student={student} onMarkPresent={handleMarkPresent} />
+              {/* Direct Camera QR Attendance Scanner */}
+              <div className="bg-[#15152C] border border-[#2B2B54] rounded-2xl p-5 text-white space-y-4 shadow-lg">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-semibold text-base flex items-center gap-2">
+                    <Camera className="w-5 h-5 text-[#00D4FF]" /> Scan Attendance QR
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQrMsg({ type: '', text: '' });
+                      if (scanning) {
+                        stopScanner();
+                      } else {
+                        setScanning(true);
+                      }
+                    }}
+                    className={`inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-lg transition ${
+                      scanning
+                        ? 'bg-[#FF4D7D] hover:bg-[#e63e6c] text-white'
+                        : 'bg-gradient-to-r from-[#7B61FF] to-[#00D4FF] hover:opacity-90 text-white'
+                    }`}
+                  >
+                    {scanning ? (
+                      <>
+                        <X className="w-3.5 h-3.5" /> Close Camera
+                      </>
+                    ) : (
+                      'Open Camera'
+                    )}
+                  </button>
+                </div>
+
+                {qrMsg.text && (
+                  <div
+                    className={`flex items-center gap-2 p-3 rounded-xl text-xs font-medium border ${
+                      qrMsg.type === 'success'
+                        ? 'bg-[#00E676]/15 text-[#00E676] border-[#00E676]/30'
+                        : 'bg-[#FF4D7D]/15 text-[#FF4D7D] border-[#FF4D7D]/30'
+                    }`}
+                  >
+                    {qrMsg.type === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>{qrMsg.text}</span>
+                  </div>
+                )}
+
+                {scanning && (
+                  <div className="rounded-xl overflow-hidden bg-black border border-[#2B2B54]">
+                    <div id="direct-qr-reader" className="w-full" />
+                  </div>
+                )}
+              </div>
 
               <section>
                 <h2 className="text-xl font-bold mb-4 text-white">Attendance</h2>
