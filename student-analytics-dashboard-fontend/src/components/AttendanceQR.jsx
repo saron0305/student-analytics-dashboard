@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { QrCode, XCircle, Wifi, RefreshCw, CalendarClock } from 'lucide-react';
+import { QrCode, XCircle, Wifi, Share2, CalendarClock, Clock } from 'lucide-react';
 
 export default function AttendanceQR({ department, teacherId }) {
   const storageKey = `activeQR_${department}_${teacherId}`;
@@ -19,6 +19,7 @@ export default function AttendanceQR({ department, teacherId }) {
   const [selectedNetwork, setSelectedNetwork] = useState('AUTO');
   const [customIP, setCustomIP] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const [shareMsg, setShareMsg] = useState('');
 
   const [session, setSession] = useState(() => {
     try {
@@ -35,8 +36,16 @@ export default function AttendanceQR({ department, teacherId }) {
     }
   });
 
-  const [qrPayload, setQrPayload] = useState('');
-  const [rotateTimer, setRotateTimer] = useState(15);
+  const [timeLeft, setTimeLeft] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (!saved) return 0;
+      const parsed = JSON.parse(saved);
+      return parsed ? Math.max(0, Math.floor((parsed.expiresAt - Date.now()) / 1000)) : 0;
+    } catch {
+      return 0;
+    }
+  });
 
   const getTodayTimestamp = (timeStr) => {
     const [hours, minutes] = timeStr.split(':').map(Number);
@@ -85,6 +94,21 @@ export default function AttendanceQR({ department, teacherId }) {
     }
 
     setStatusMsg('');
+    setShareMsg('');
+
+    const payload = JSON.stringify({
+      type: 'ATTENDANCE_QR',
+      department,
+      teacherId,
+      subject,
+      startTime,
+      endTime,
+      startsAt,
+      expiresAt,
+      networkIP: ip,
+      token: `${department}-${Date.now()}`,
+    });
+
     const newSession = {
       department,
       teacherId,
@@ -94,55 +118,66 @@ export default function AttendanceQR({ department, teacherId }) {
       startsAt,
       expiresAt,
       networkIP: ip,
+      payload,
     };
 
     setSession(newSession);
     localStorage.setItem(storageKey, JSON.stringify(newSession));
-    setRotateTimer(15);
+    setTimeLeft(Math.max(0, Math.floor((expiresAt - Date.now()) / 1000)));
   };
 
   useEffect(() => {
     if (!session) return;
 
-    const buildPayload = () => {
-      const qrExpiresAt = Date.now() + 18000; // 18-sec buffer for scanning
-      const payload = JSON.stringify({
-        type: 'ATTENDANCE_QR',
-        department: session.department,
-        teacherId: session.teacherId,
-        subject: session.subject,
-        startTime: session.startTime,
-        endTime: session.endTime,
-        startsAt: session.startsAt,
-        expiresAt: session.expiresAt,
-        networkIP: session.networkIP,
-        qrExpiresAt,
-        token: `${session.department}-${Date.now()}`,
-      });
-      setQrPayload(payload);
-    };
-
-    buildPayload();
-
     const interval = setInterval(() => {
-      if (Date.now() > session.expiresAt) {
+      const remaining = Math.max(0, Math.floor((session.expiresAt - Date.now()) / 1000));
+      setTimeLeft(remaining);
+      if (remaining === 0) {
         localStorage.removeItem(storageKey);
         setSession(null);
-        setQrPayload('');
         clearInterval(interval);
-        return;
       }
-      setRotateTimer((prev) => {
-        if (prev <= 1) {
-          buildPayload();
-          return 15;
-        }
-        return prev - 1;
-      });
     }, 1000);
 
     return () => clearInterval(interval);
   }, [session, storageKey]);
+
+  const formatTime = (sec) => {
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return `${h}h ${m}m ${s < 10 ? '0' : ''}${s}s`;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  };
+
+  const handleShareQR = async () => {
+    if (!session) return;
+    const shareText = `Attendance Session: ${session.subject} (${session.startTime} - ${session.endTime})\n${
+      session.networkIP
+        ? `Valid only on classroom Wi-Fi network (${session.networkIP}).`
+        : 'Open on any network during class hours.'
+    }`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${session.subject} Attendance`,
+          text: shareText,
+          url: window.location.origin,
+        });
+      } catch {
+        // User cancelled share
+      }
+    } else {
+      try {
+        await navigator.clipboard.writeText(shareText);
+        setShareMsg('Session details copied!');
+        setTimeout(() => setShareMsg(''), 3000);
+      } catch {
+        setShareMsg('Could not copy automatically.');
+      }
+    }
+  };
 
   const now = Date.now();
   const isBeforeStart = session && now < session.startsAt;
@@ -152,7 +187,7 @@ export default function AttendanceQR({ department, teacherId }) {
     <div className="bg-[#22242e]/90 border border-slate-700/60 rounded-2xl p-6 text-slate-100 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold text-base flex items-center gap-2">
-          <QrCode className="w-5 h-5 text-indigo-400" /> Network-Locked Rotating QR ({department})
+          <QrCode className="w-5 h-5 text-indigo-400" /> Network-Locked Class QR ({department})
         </h3>
         {session && (
           <span className="inline-flex items-center gap-1.5 text-[11px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-full">
@@ -232,12 +267,12 @@ export default function AttendanceQR({ department, teacherId }) {
 
       {statusMsg && <p className="text-xs text-amber-400 font-medium">{statusMsg}</p>}
 
-      {session && qrPayload && (
+      {session && session.payload && (
         <div className="flex flex-col items-center justify-center p-5 bg-slate-900/70 rounded-xl border border-slate-700/50">
           {!isExpired ? (
             <>
               <div className="bg-white p-3 rounded-xl shadow-md">
-                <QRCodeCanvas value={qrPayload} size={200} />
+                <QRCodeCanvas value={session.payload} size={240} level="L" />
               </div>
               <p className="mt-3 text-sm font-semibold text-white">
                 {session.subject} ({session.startTime} – {session.endTime})
@@ -249,15 +284,24 @@ export default function AttendanceQR({ department, teacherId }) {
                 </p>
               ) : (
                 <p className="mt-1 text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Auto-refreshing QR in {rotateTimer}s
+                  <Clock className="w-4 h-4" /> Live Now • Closes in: {formatTime(timeLeft)}
                 </p>
               )}
 
               <p className="text-[11px] text-slate-400 mt-1 text-center">
                 {session.networkIP
-                  ? `Valid only on Wi-Fi IP (${session.networkIP}) • Photo sharing blocked`
-                  : 'Open on any network • Auto-refreshes every 15s to block photo sharing'}
+                  ? `Shareable • Valid only on Wi-Fi IP (${session.networkIP})`
+                  : 'Shareable • Open on any network during class hours'}
               </p>
+
+              <button
+                type="button"
+                onClick={handleShareQR}
+                className="mt-3 inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition"
+              >
+                <Share2 className="w-3.5 h-3.5" /> Share QR Session
+              </button>
+              {shareMsg && <p className="mt-1.5 text-[11px] text-emerald-300">{shareMsg}</p>}
             </>
           ) : (
             <div className="text-center py-6 space-y-2">
