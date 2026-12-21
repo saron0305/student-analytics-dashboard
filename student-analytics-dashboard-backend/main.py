@@ -1,7 +1,11 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from passlib.context import CryptContext
-from datetime import date
+from pydantic import BaseModel
+from datetime import date, datetime
+import time
+import uuid
+
 from firebase_config import db
 from models import (
     LoginRequest,
@@ -32,6 +36,28 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
+
+
+# ================= QR ATTENDANCE MODELS & HELPER =================
+
+class CreateSessionRequest(BaseModel):
+    department: str
+    teacher_id: str
+    subject: str
+    starts_at: int
+    expires_at: int
+    network_ip: str = ""  # "AUTO" -> server detects, "" -> any network, or custom IP
+
+class ScanAttendanceRequest(BaseModel):
+    session_id: str
+    student_id: str
+    student_department: str
+
+def get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else ""
 
 
 # ================= AUTHENTICATION ROUTE =================
@@ -188,6 +214,95 @@ def update_student_performance(student_id: str, payload: MarksUpdate):
     })
     return {"message": "Performance updated in cloud"}
 
+
+# ================= QR ATTENDANCE VALIDATION ROUTES =================
+
+@app.post("/api/attendance/session")
+def create_attendance_session(data: CreateSessionRequest, request: Request):
+    session_id = str(uuid.uuid4())[:8].upper()
+    server_ip = get_client_ip(request)
+    final_ip = server_ip if data.network_ip == "AUTO" else data.network_ip
+
+    session_doc = {
+        "session_id": session_id,
+        "department": data.department,
+        "teacher_id": data.teacher_id,
+        "subject": data.subject,
+        "starts_at": data.starts_at,
+        "expires_at": data.expires_at,
+        "network_ip": final_ip,
+        "scanned_students": [],
+        "created_at": int(time.time() * 1000),
+    }
+    db.collection("attendance_sessions").document(session_id).set(session_doc)
+    return {"session_id": session_id, "network_ip": final_ip}
+
+
+@app.post("/api/attendance/scan")
+def scan_attendance(data: ScanAttendanceRequest, request: Request):
+    session_ref = db.collection("attendance_sessions").document(data.session_id)
+    session_doc = session_ref.get()
+
+    if not session_doc.exists:
+        raise HTTPException(status_code=404, detail="Invalid QR session.")
+
+    session = session_doc.to_dict()
+    now_ms = int(time.time() * 1000)
+
+    # 1. Department check
+    if session["department"] != data.student_department:
+        raise HTTPException(
+            status_code=403,
+            detail=f"This QR is for {session['department']} department only.",
+        )
+
+    # 2. Time lock check
+    if now_ms < session["starts_at"]:
+        raise HTTPException(status_code=400, detail="Class has not started yet.")
+    if now_ms > session["expires_at"]:
+        raise HTTPException(status_code=400, detail="Class QR session has expired.")
+
+    # 3. Duplicate scan check
+    scanned = session.get("scanned_students", [])
+    if data.student_id in scanned:
+        raise HTTPException(
+            status_code=409,
+            detail="Attendance already marked for this class!",
+        )
+
+    # 4. Network IP lock check
+    if session.get("network_ip"):
+        student_ip = get_client_ip(request)
+        if student_ip != session["network_ip"]:
+            raise HTTPException(
+                status_code=403,
+                detail="Wrong network! Connect to the classroom Wi-Fi.",
+            )
+
+    # Mark student as scanned in session
+    scanned.append(data.student_id)
+    session_ref.update({"scanned_students": scanned})
+
+    # Update student's attendance in Firestore
+    student_ref = db.collection("students").document(data.student_id)
+    student_doc = student_ref.get()
+    if student_doc.exists:
+        st_data = student_doc.to_dict()
+        current_att = int(st_data.get("attendancePercentage", 0))
+        new_att = min(100, current_att + 1)
+        history = st_data.get("attendanceHistory", [])
+        history.insert(0, {"date": str(date.today()), "status": "Present"})
+        student_ref.update({
+            "attendancePercentage": new_att,
+            "attendanceHistory": history,
+        })
+
+    return {
+        "status": "success",
+        "message": f"Attendance marked as Present for {session['subject']}!",
+    }
+
+
 # ================= CHANGE PASSWORD =================
 
 @app.put("/api/change-password")
@@ -226,7 +341,6 @@ def get_announcements():
 
 @app.post("/api/announcements")
 def create_announcement(payload: AnnouncementCreate):
-    from datetime import datetime
     now = datetime.now()
     data = {
         "title": payload.title,
