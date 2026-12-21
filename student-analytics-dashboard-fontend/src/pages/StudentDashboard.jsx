@@ -15,6 +15,7 @@ import {
   GraduationCap,
   Camera,
   X,
+  Upload,
   CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
@@ -64,10 +65,10 @@ export default function StudentDashboard() {
   const [pwdForm, setPwdForm] = useState({ old_password: '', new_password: '' });
   const [pwdMsg, setPwdMsg] = useState({ text: '', isError: false });
 
-  // Direct Camera QR Scanner State
+  // Direct Camera + Upload QR Scanner State
   const [scanning, setScanning] = useState(false);
-  const [qrMsg, setQrMsg] = useState({ type: '', text: '' });
   const [zoom, setZoom] = useState(1);
+  const [qrMsg, setQrMsg] = useState({ type: '', text: '' });
   const scannerRef = useRef(null);
 
   const student = students.find((s) => s.id === currentUser.data.id) || currentUser.data;
@@ -77,83 +78,7 @@ export default function StudentDashboard() {
       await scannerRef.current.stop().catch(() => {});
     }
     setScanning(false);
-    setZoom(1);
   };
-
-  const processQRData = async (decodedText) => {
-  try {
-    const data = JSON.parse(decodedText);
-
-    if (data.type !== 'ATTENDANCE_QR') {
-      setQrMsg({ type: 'error', text: 'Invalid QR code.' });
-      return;
-    }
-    if (data.startsAt && Date.now() < data.startsAt) {
-      setQrMsg({
-        type: 'error',
-        text: `Class starts at ${data.startTime}. Scan then!`,
-      });
-      return;
-    }
-    if (Date.now() > data.expiresAt) {
-      setQrMsg({ type: 'error', text: 'Class QR session has expired!' });
-      return;
-    }
-    if (data.department !== student.department) {
-      setQrMsg({
-        type: 'error',
-        text: `This QR is for ${data.department} department only.`,
-      });
-      return;
-    }
-    if (data.networkIP) {
-      const ipRes = await fetch('https://api.ipify.org?format=json');
-      const ipData = await ipRes.json();
-      if (ipData.ip !== data.networkIP) {
-        setQrMsg({
-          type: 'error',
-          text: 'Wrong network! Connect to the classroom Wi-Fi.',
-        });
-        return;
-      }
-    }
-
-    if (updateStudentPerformance && student) {
-      const currentAtt = Number(student.attendancePercentage ?? 0);
-      await updateStudentPerformance(
-        student.id,
-        student.marks || { subject1: 0, subject2: 0, subject3: 0 },
-        Math.min(100, currentAtt + 1),
-        'Present'
-      );
-    }
-    setQrMsg({
-      type: 'success',
-      text: `Attendance marked as Present for ${data.subject || 'class'}!`,
-    });
-    stopScanner();
-  } catch {
-    setQrMsg({ type: 'error', text: 'Could not read attendance QR.' });
-  }
-};
-
-const handleScanFromImage = async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  setQrMsg({ type: '', text: '' });
-
-  try {
-    const html5Qr = new Html5Qrcode('hidden-qr-file-reader');
-    const decodedText = await html5Qr.scanFile(file, true);
-    await processQRData(decodedText);
-  } catch {
-    setQrMsg({
-      type: 'error',
-      text: 'No valid QR code found in that image.',
-    });
-  }
-  e.target.value = '';
-};
 
   const handleZoomChange = async (val) => {
     setZoom(val);
@@ -163,9 +88,93 @@ const handleScanFromImage = async (e) => {
       try {
         await track.applyConstraints({ advanced: [{ zoom: Number(val) }] });
       } catch {
-        // Device camera zoom support illa na ignore pannum
+        // Ignore if device camera does not support zoom constraints
       }
     }
+  };
+
+  const processQRData = async (decodedText) => {
+    try {
+      const data = JSON.parse(decodedText);
+
+      if (data.type !== 'ATTENDANCE_QR') {
+        setQrMsg({ type: 'error', text: 'Invalid QR code.' });
+        return;
+      }
+      if (data.startsAt && Date.now() < data.startsAt) {
+        setQrMsg({
+          type: 'error',
+          text: `Class starts at ${data.startTime}. Scan then!`,
+        });
+        return;
+      }
+      if (Date.now() > data.expiresAt) {
+        setQrMsg({ type: 'error', text: 'Class QR session has expired!' });
+        stopScanner();
+        return;
+      }
+      if (data.department !== student.department) {
+        setQrMsg({
+          type: 'error',
+          text: `This QR is for ${data.department} department only.`,
+        });
+        return;
+      }
+      if (data.networkIP) {
+        try {
+          const ipRes = await fetch('https://api.ipify.org?format=json');
+          const ipData = await ipRes.json();
+          if (ipData.ip !== data.networkIP) {
+            setQrMsg({
+              type: 'error',
+              text: 'Wrong network! Connect to the classroom Wi-Fi to mark attendance.',
+            });
+            return;
+          }
+        } catch {
+          setQrMsg({
+            type: 'error',
+            text: 'Could not verify your network. Try again.',
+          });
+          return;
+        }
+      }
+
+      if (updateStudentPerformance && student) {
+        const currentAtt = Number(student.attendancePercentage ?? 0);
+        await updateStudentPerformance(
+          student.id,
+          student.marks || { subject1: 0, subject2: 0, subject3: 0 },
+          Math.min(100, currentAtt + 1),
+          'Present'
+        );
+      }
+      setQrMsg({
+        type: 'success',
+        text: `Attendance marked as Present for ${data.subject || 'class'}!`,
+      });
+      stopScanner();
+    } catch {
+      setQrMsg({ type: 'error', text: 'Could not read attendance QR.' });
+    }
+  };
+
+  const handleScanFromImage = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setQrMsg({ type: '', text: '' });
+
+    try {
+      const html5Qr = new Html5Qrcode('hidden-qr-file-reader');
+      const decodedText = await html5Qr.scanFile(file, true);
+      await processQRData(decodedText);
+    } catch {
+      setQrMsg({
+        type: 'error',
+        text: 'No valid QR code found in that image.',
+      });
+    }
+    e.target.value = '';
   };
 
   useEffect(() => {
@@ -179,79 +188,7 @@ const handleScanFromImage = async (e) => {
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 220, height: 220 } },
         async (decodedText) => {
-          try {
-            const data = JSON.parse(decodedText);
-
-            if (data.type !== 'ATTENDANCE_QR') {
-              setQrMsg({ type: 'error', text: 'Invalid QR code.' });
-              return;
-            }
-            if (data.startsAt && Date.now() < data.startsAt) {
-              setQrMsg({
-                type: 'error',
-                text: `Class starts at ${data.startTime}. Scan then!`,
-              });
-              return;
-            }
-            if (Date.now() > data.expiresAt) {
-              setQrMsg({ type: 'error', text: 'Class QR session has expired!' });
-              stopScanner();
-              return;
-            }
-            if (data.department !== student.department) {
-              setQrMsg({
-                type: 'error',
-                text: `This QR is for ${data.department} department only.`,
-              });
-              return;
-            }
-            // 1. 15-sec Rotating QR Check (WhatsApp photo share block)
-            if (data.qrExpiresAt && Date.now() > data.qrExpiresAt) {
-              setQrMsg({
-                type: 'error',
-                text: 'QR expired! Scan the live QR from the teacher screen.',
-              });
-              return;
-            }
-
-            // 2. Network / Wi-Fi IP Check
-            if (data.networkIP) {
-              try {
-                const ipRes = await fetch('https://api.ipify.org?format=json');
-                const ipData = await ipRes.json();
-                if (ipData.ip !== data.networkIP) {
-                  setQrMsg({
-                    type: 'error',
-                    text: 'Wrong network! Connect to the classroom Wi-Fi to mark attendance.',
-                  });
-                  return;
-                }
-              } catch {
-                setQrMsg({
-                  type: 'error',
-                  text: 'Could not verify your network. Try again.',
-                });
-                return;
-              }
-            }
-
-            if (updateStudentPerformance && student) {
-              const currentAtt = Number(student.attendancePercentage ?? 0);
-              await updateStudentPerformance(
-                student.id,
-                student.marks || { subject1: 0, subject2: 0, subject3: 0 },
-                Math.min(100, currentAtt + 1),
-                'Present'
-              );
-            }
-            setQrMsg({
-              type: 'success',
-              text: `Attendance marked as Present for ${data.subject || 'class'}!`,
-            });
-            stopScanner();
-          } catch {
-            setQrMsg({ type: 'error', text: 'Could not read attendance QR.' });
-          }
+          await processQRData(decodedText);
         },
         () => {}
       )
@@ -268,7 +205,7 @@ const handleScanFromImage = async (e) => {
         html5QrCode.stop().catch(() => {});
       }
     };
-  }, [scanning, student, updateStudentPerformance]);
+  }, [scanning, student]);
 
   const handleLogout = () => {
     localStorage.removeItem('eduTrackUser');
@@ -409,37 +346,53 @@ const handleScanFromImage = async (e) => {
         <main className="lg:col-span-7 space-y-6">
           {activeTab === 'home' && (
             <>
-              {/* Direct Camera QR Attendance Scanner */}
+              {/* Direct Camera + Upload QR Attendance Scanner */}
               <div className="bg-[#15152C] border border-[#2B2B54] rounded-2xl p-5 text-white space-y-4 shadow-lg">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-semibold text-base flex items-center gap-2">
                     <Camera className="w-5 h-5 text-[#00D4FF]" /> Scan Attendance QR
                   </h3>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQrMsg({ type: '', text: '' });
-                      if (scanning) {
-                        stopScanner();
-                      } else {
-                        setScanning(true);
-                      }
-                    }}
-                    className={`inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-lg transition ${
-                      scanning
-                        ? 'bg-[#FF4D7D] hover:bg-[#e63e6c] text-white'
-                        : 'bg-gradient-to-r from-[#7B61FF] to-[#00D4FF] hover:opacity-90 text-white'
-                    }`}
-                  >
-                    {scanning ? (
-                      <>
-                        <X className="w-3.5 h-3.5" /> Close Camera
-                      </>
-                    ) : (
-                      'Open Camera, Upload QR'
-                    )}
-                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <label className="cursor-pointer inline-flex items-center gap-1.5 bg-[#2B2B54] hover:bg-[#3A3A6E] text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
+                      <Upload className="w-3.5 h-3.5" /> Upload QR
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleScanFromImage}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQrMsg({ type: '', text: '' });
+                        if (scanning) {
+                          stopScanner();
+                        } else {
+                          setScanning(true);
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-lg transition ${
+                        scanning
+                          ? 'bg-[#FF4D7D] hover:bg-[#e63e6c] text-white'
+                          : 'bg-gradient-to-r from-[#7B61FF] to-[#00D4FF] hover:opacity-90 text-white'
+                      }`}
+                    >
+                      {scanning ? (
+                        <>
+                          <X className="w-3.5 h-3.5" /> Close Camera
+                        </>
+                      ) : (
+                        'Open Camera'
+                      )}
+                    </button>
+                  </div>
                 </div>
+
+                {/* Hidden container for image file scanning */}
+                <div id="hidden-qr-file-reader" className="hidden" />
 
                 {qrMsg.text && (
                   <div
@@ -459,11 +412,11 @@ const handleScanFromImage = async (e) => {
                 )}
 
                 {scanning && (
-                  <>
+                  <div className="space-y-3">
                     <div className="rounded-xl overflow-hidden bg-black border border-[#2B2B54]">
                       <div id="direct-qr-reader" className="w-full" />
                     </div>
-                    <div className="px-2 pt-2">
+                    <div className="px-2">
                       <label className="text-[11px] text-[#8E8EAC] flex justify-between mb-1">
                         <span>Camera Zoom</span>
                         <span>{zoom}x</span>
@@ -478,7 +431,7 @@ const handleScanFromImage = async (e) => {
                         className="w-full accent-[#00D4FF]"
                       />
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
 
