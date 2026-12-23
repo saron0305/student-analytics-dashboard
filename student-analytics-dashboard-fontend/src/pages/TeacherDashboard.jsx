@@ -74,6 +74,35 @@ export default function TeacherDashboard() {
     }
   });
 
+  const [leaveRequests, setLeaveRequests] = useState(() => {
+  try {
+    const all = JSON.parse(localStorage.getItem('leaveRequests') || '[]');
+    return all.filter((r) => r.department === teacherInfo.department);
+  } catch {
+    return [];
+  }
+});
+
+const handleLeaveAction = async (req, newStatus) => {
+  const all = JSON.parse(localStorage.getItem('leaveRequests') || '[]');
+  const updatedAll = all.map((r) => (r.id === req.id ? { ...r, status: newStatus } : r));
+  localStorage.setItem('leaveRequests', JSON.stringify(updatedAll));
+  setLeaveRequests(updatedAll.filter((r) => r.department === teacherInfo.department));
+
+  // OD approve aana student attendance-a automatic-ah Present nu mark panna:
+  if (newStatus === 'Approved' && req.type === 'OD' && updateStudentPerformance) {
+    const stu = students.find((s) => s.id === req.studentId);
+    if (stu) {
+      await updateStudentPerformance(
+        stu.id,
+        stu.marks || { subject1: 0, subject2: 0, subject3: 0 },
+        Math.min(100, Number(stu.attendancePercentage || 0) + 1),
+        'Present'
+      );
+    }
+  }
+};
+
   // Teacher Files / Materials state
   const [filesList, setFilesList] = useState(() => {
     try {
@@ -666,33 +695,94 @@ export default function TeacherDashboard() {
           )}
 
           {/* ================= TAB 2: INBOX (ANNOUNCEMENTS) ================= */}
-          {activeTab === 'Inbox' && (
-            <div className={`p-6 space-y-4 ${darkCard}`}>
-              <h3 className="font-semibold text-lg text-white flex items-center gap-2">
-                <Inbox className="w-5 h-5 text-indigo-400" /> Admin Announcements & Messages
-              </h3>
-              {adminNotices.length === 0 ? (
-                <p className="text-sm text-slate-400 py-6 text-center">
-                  No new announcements from Admin yet.
+         {activeTab === 'Inbox' && (
+  <div className="space-y-6">
+    {/* 1. Existing Admin Announcements Card */}
+    <div className={`p-6 space-y-4 ${darkCard}`}>
+      <h3 className="font-semibold text-lg text-white flex items-center gap-2">
+        <Inbox className="w-5 h-5 text-indigo-400" /> Admin Announcements & Messages
+      </h3>
+      {adminNotices.length === 0 ? (
+        <p className="text-sm text-slate-400 py-6 text-center">
+          No new announcements from Admin yet.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {adminNotices.map((n) => (
+            <div
+              key={n.id}
+              className="p-4 rounded-xl bg-slate-800/60 border border-slate-700/60"
+            >
+              <div className="flex justify-between items-center mb-1">
+                <p className="font-semibold text-white text-sm">{n.title}</p>
+                <span className="text-[11px] text-slate-400">{n.date}</span>
+              </div>
+              <p className="text-xs text-slate-300">{n.text}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+
+    {/* 2. New Leave & OD Requests Card */}
+    <div className={`p-6 space-y-4 ${darkCard}`}>
+      <h3 className="font-semibold text-lg text-white">
+        {teacherInfo.department} Leave & OD Requests
+      </h3>
+      {leaveRequests.length === 0 ? (
+        <p className="text-sm text-slate-400 py-4 text-center">
+          No leave or OD requests yet.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {leaveRequests.map((req) => (
+            <div
+              key={req.id}
+              className="flex flex-wrap items-center justify-between gap-3 bg-slate-900/70 p-4 rounded-xl border border-slate-700/50 text-xs"
+            >
+              <div>
+                <p className="font-semibold text-white text-sm">
+                  {req.studentName} ({req.studentId}) —{' '}
+                  <span className="text-indigo-400">{req.type}</span>
                 </p>
-              ) : (
-                <div className="space-y-3">
-                  {adminNotices.map((n) => (
-                    <div
-                      key={n.id}
-                      className="p-4 rounded-xl bg-slate-800/60 border border-slate-700/60"
-                    >
-                      <div className="flex justify-between items-center mb-1">
-                        <p className="font-semibold text-white text-sm">{n.title}</p>
-                        <span className="text-[11px] text-slate-400">{n.date}</span>
-                      </div>
-                      <p className="text-xs text-slate-300">{n.text}</p>
-                    </div>
-                  ))}
+                <p className="text-slate-400 mt-0.5">
+                  {req.date} • {req.reason}
+                </p>
+              </div>
+
+              {req.status === 'Pending' ? (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleLeaveAction(req, 'Approved')}
+                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium transition"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => handleLeaveAction(req, 'Rejected')}
+                    className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-lg font-medium transition"
+                  >
+                    Reject
+                  </button>
                 </div>
+              ) : (
+                <span
+                  className={`px-3 py-1 rounded-full font-semibold ${
+                    req.status === 'Approved'
+                      ? 'bg-emerald-500/20 text-emerald-400'
+                      : 'bg-rose-500/20 text-rose-400'
+                  }`}
+                >
+                  {req.status}
+                </span>
               )}
             </div>
-          )}
+          ))}
+        </div>
+      )}
+    </div>
+  </div>
+)}
 
           {/* ================= TAB 3: CLASS ================= */}
           {activeTab === 'Class' && (

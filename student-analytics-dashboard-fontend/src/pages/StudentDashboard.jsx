@@ -73,6 +73,53 @@ export default function StudentDashboard() {
 
   const student = students.find((s) => s.id === currentUser.data.id) || currentUser.data;
 
+  // Live Leave / OD Request State
+  const [leaveForm, setLeaveForm] = useState({ type: 'Leave', date: '', reason: '' });
+  const [myLeaves, setMyLeaves] = useState(() => {
+    try {
+      const all = JSON.parse(localStorage.getItem('leaveRequests') || '[]');
+      return all.filter((r) => r.studentId === student.id);
+    } catch {
+      return [];
+    }
+  });
+
+  // Sync Leave status when localStorage updates (e.g. from Teacher tab)
+  useEffect(() => {
+    const syncLeaves = () => {
+      try {
+        const all = JSON.parse(localStorage.getItem('leaveRequests') || '[]');
+        setMyLeaves(all.filter((r) => r.studentId === student.id));
+      } catch {
+        setMyLeaves([]);
+      }
+    };
+    window.addEventListener('storage', syncLeaves);
+    return () => window.removeEventListener('storage', syncLeaves);
+  }, [student.id]);
+
+  const handleLeaveSubmit = (e) => {
+    e.preventDefault();
+    if (!leaveForm.date || !leaveForm.reason.trim()) return;
+
+    const newReq = {
+      id: Date.now(),
+      studentId: student.id,
+      studentName: student.name,
+      department: student.department,
+      type: leaveForm.type, // 'Leave' or 'OD'
+      date: leaveForm.date,
+      reason: leaveForm.reason.trim(),
+      status: 'Pending',
+    };
+
+    const all = JSON.parse(localStorage.getItem('leaveRequests') || '[]');
+    const updatedAll = [newReq, ...all];
+    localStorage.setItem('leaveRequests', JSON.stringify(updatedAll));
+    setMyLeaves(updatedAll.filter((r) => r.studentId === student.id));
+    setLeaveForm({ type: 'Leave', date: '', reason: '' });
+  };
+
   const stopScanner = async () => {
     if (scannerRef.current && scannerRef.current.isScanning) {
       await scannerRef.current.stop().catch(() => {});
@@ -484,6 +531,76 @@ export default function StudentDashboard() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+              </section>
+
+              {/* Apply Leave / On-Duty (OD) Workflow Card */}
+              <section>
+                <div className="bg-[#15152C] border border-[#2B2B54] rounded-2xl p-5 space-y-4 shadow-lg">
+                  <h3 className="font-semibold text-base text-white">Apply Leave / On-Duty (OD)</h3>
+                  <form onSubmit={handleLeaveSubmit} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <select
+                      value={leaveForm.type}
+                      onChange={(e) => setLeaveForm({ ...leaveForm, type: e.target.value })}
+                      className="bg-[#0B0B1A] border border-[#2B2B54] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#00D4FF]"
+                    >
+                      <option value="Leave">Leave</option>
+                      <option value="OD">On-Duty (OD)</option>
+                    </select>
+                    <input
+                      type="date"
+                      value={leaveForm.date}
+                      onChange={(e) => setLeaveForm({ ...leaveForm, date: e.target.value })}
+                      className="bg-[#0B0B1A] border border-[#2B2B54] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#00D4FF]"
+                      required
+                    />
+                    <input
+                      type="text"
+                      placeholder="Reason (e.g. Fever, Hackathon)"
+                      value={leaveForm.reason}
+                      onChange={(e) => setLeaveForm({ ...leaveForm, reason: e.target.value })}
+                      className="bg-[#0B0B1A] border border-[#2B2B54] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#00D4FF]"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      className="bg-gradient-to-r from-[#7B61FF] to-[#00D4FF] text-white text-xs font-semibold rounded-lg py-2 hover:opacity-90 transition"
+                    >
+                      Submit Request
+                    </button>
+                  </form>
+
+                  {/* Student Request History */}
+                  <div className="space-y-2 pt-2">
+                    {myLeaves.length === 0 ? (
+                      <p className="text-xs text-[#8E8EAC]">No leave or OD requests submitted yet.</p>
+                    ) : (
+                      myLeaves.map((req) => (
+                        <div
+                          key={req.id}
+                          className="flex items-center justify-between bg-[#111126] p-3 rounded-xl text-xs border border-[#2B2B54]/60"
+                        >
+                          <div>
+                            <p className="font-semibold text-white">
+                              {req.type} • {req.date}
+                            </p>
+                            <p className="text-[#8E8EAC]">{req.reason}</p>
+                          </div>
+                          <span
+                            className={`px-2.5 py-1 rounded-full font-semibold ${
+                              req.status === 'Approved'
+                                ? 'bg-[#00E676]/20 text-[#00E676]'
+                                : req.status === 'Rejected'
+                                ? 'bg-[#FF4D7D]/20 text-[#FF4D7D]'
+                                : 'bg-amber-500/20 text-amber-400'
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               </section>
             </>
